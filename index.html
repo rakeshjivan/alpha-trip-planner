@@ -47,10 +47,10 @@ header label{color:#cfe0da;margin-top:12px}
 .hero dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:15px;align-content:center}dt{color:var(--mut)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .set{display:grid;gap:0;margin:0;padding:0;list-style:none}.set li{padding:11px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:118px 1fr;gap:12px}
 .set b{font-weight:650}.set p{font-size:14px;color:var(--mut)}
-.leg{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
-.tag{align-self:start;text-align:center;border-radius:8px;padding:4px 0;font-weight:650;color:#fff;background:#c23d17}.tag.ev{background:#0670bd}
+.leg{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.tag{align-self:start;text-align:center;border-radius:8px;padding:4px 0;font-weight:650;color:#fff;background:#c23d17}.tag.ev{background:#0670bd}.tag.int{background:#4c5f58}
 svg{display:block;width:100%;height:170px;overflow:visible}svg text{font-size:13px;fill:var(--mut)}
-.key span{margin-right:16px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--fuel)}.key .e{background:var(--ev)}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.dash>div{background:var(--deep);color:#fff;border-radius:14px;padding:13px 15px}.dash span{display:block;font-size:14px;color:#cfe0da}.dash b{font-size:28px;line-height:1.2;letter-spacing:-.02em}.key span{margin-right:16px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--fuel)}.key .e{background:var(--ev)}
 .bar{display:grid;grid-template-columns:92px 1fr 104px;gap:10px;align-items:center;padding:6px 0;font-variant-numeric:tabular-nums}.bar i{display:block;height:24px;border-radius:5px;background:var(--fuel);min-width:3px}.bar.on{font-weight:700}.bar small{display:block;color:var(--mut);font-weight:400}.bar span:last-child{text-align:right}
 details{border-top:1px solid var(--line);padding:14px 0}summary{font-weight:650;min-height:32px;cursor:pointer}details>*+*{margin-top:10px}
 a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
@@ -75,6 +75,8 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 
 <div style="padding-bottom:22px"><button id="keep">Save this trip</button> <span class="mut" id="keepM" role="status"></span></div>
 <section id="tripsS" hidden><h2>Saved trips</h2><div id="trips"></div><p class="mut">Saved on this device only. They open without signal.</p></section>
+<section id="now"><h2>Set these before you leave</h2><div class="dash"><div><span>EV/HEV button</span><b id="pm"></b></div><div><span>Drive mode</span><b id="dm"></b></div><div id="tgB"><span>Intelligent target</span><b id="tg"></b></div></div><p id="why"></p></section>
+<section><h2>When to change them</h2><div id="legs"></div><p class="mut" id="simple" style="margin-top:12px"></p></section>
 <section><h2>Your load</h2><div class="g">
 <label>Towing<select id="trl"></select></label>
 <label>Loaded trailer weight, kg<input id="tkg" type="number" inputmode="numeric" min="0" max="3500"></label>
@@ -86,8 +88,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <label>Petrol price, $/L<input id="price" type="number" inputmode="decimal" step="0.01" min="0"></label>
 </div><p class="mut" id="warn" style="margin-top:12px"></p></section>
 
-<section><h2>Best settings</h2><ul class="set" id="set"></ul></section>
-<section><h2>What to do along the way</h2><p class="mut" id="simple"></p><div id="legs"></div></section>
+<section><h2>Before you set off</h2><ul class="set" id="set"></ul></section>
 <section><h2>Hills and power</h2><p class="key mut"><span><i class="e"></i>Electric</span><span><i></i>Petrol hybrid</span></p><svg id="prof" role="img" aria-label="Elevation along the route, coloured by power mode"></svg></section>
 <section><h2>What speed costs you</h2><div id="speeds"></div></section>
 <section><h2>How the modes compare</h2><div id="modes"></div></section>
@@ -104,7 +105,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <p>It splits your route into short pieces and works out the push needed for weight, wind drag, hills and stops. Petrol and battery losses are then set so the results land near published Australian road tests of this ute.</p>
 <p id="checks"></p>
 <p>Treat results as an estimate, give or take about 15% until you have taught it a few trips. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
-<p>Mode names vary by software version. Below about 15% battery the ute runs as a hybrid whatever you choose.</p>
+<p>Mode advice uses GWM’s Australian brochure, Australian road tests and an owner’s report, not the owner’s manual. Some screens call Intelligent “Smart”, and Eco “Economy”. Below about 15% battery the ute runs as a hybrid whatever you choose. If your screen’s lowest Intelligent target is higher than the one shown, use the lowest it allows.</p>
 <p class="mut">Routes: OSRM and © OpenStreetMap contributors. Search: Photon by Komoot, with Open-Meteo and <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a> as backups. Hills and wind: Open-Meteo (Copernicus elevation data). The places you enter are sent to those services. Your settings and saved trips stay on this device. Free map services, for light personal use only.</p></details>
 <footer></footer>
 </main>
@@ -122,7 +123,7 @@ function push(s,o){ // average wheel power kW, seconds, speed m/s
 function cost(s,o){const p=push(s,o),h=p.tm/3600,ha=p.t/3600;
   const e=(p.P>=0?p.P/C.motor:Math.max(p.P,-60)*C.regen)*h+C.aux*ha;
   const f=(p.P>=0?Math.min(p.P/C.gain+C.idle,p.P/C.motor*viaBatt):Math.max(p.P,-60)*C.regen*viaBatt)*h+C.aux*viaBatt*ha;
-  return{e,f:f*o.k,t:p.t}}
+  return{e,f:f*o.k,t:p.t,P:p.P}}
 function legsOf(S,o){
   const kind=S.map((s,i)=>{let d=0,z=0;for(let j=i;j>=0&&d<1500;j--){d+=S[j].d;z+=S[j].d*S[j].g}for(let j=i+1;j<S.length&&d<3000;j++){d+=S[j].d;z+=S[j].d*S[j].g}
     const g=z/d,k=s.v*3.6;return g>.025?'climb':g<-.025?'descent':k<=62?'town':k<=92?'open':'highway'});
@@ -136,7 +137,7 @@ function legsOf(S,o){
 function run(S,o,want){ // drive it; falls back to hybrid at the battery floor
   let q=o.soc/100*C.batt,fl=Math.max(C.floor,Math.min(o.res,100))/100*C.batt,f=0,t=0,use=0,mode=[];
   S.forEach((s,i)=>{const c=cost(s,o);t+=c.t;
-    if(want[i]&&(c.e<=0||q-c.e>=fl)){const n=Math.min(C.batt,q-c.e);use+=q-n;q=n;mode.push(1)}else{f+=c.f;mode.push(0)}});
+    if(want[i]&&c.P<=95&&(c.e<=0||q-c.e>=fl)){const n=Math.min(C.batt,q-c.e);use+=q-n;q=n;mode.push(1)}else{f+=c.f;mode.push(0)}});
   return{L:Math.max(0,f/C.lhv),t,use,end:q/C.batt*100,mode}}
 function plan(S,o){
   const cs=S.map(s=>cost(s,o)),legs=legsOf(S,o),avail=Math.max(0,(o.soc-Math.max(C.floor,o.res))/100*C.batt);
@@ -156,6 +157,15 @@ function manual(t,o,h,climb){
   // rolling hills: spread evenly as three ups and downs across the open road
   let z=0;if(c.length&&climb){const n=c.length;c.forEach((i,j)=>{const up=Math.floor(j/(n/6))%2===0;S[i].u=up});const U=c.filter(i=>S[i].u).length,D=n-U;c.forEach(i=>{S[i].g=S[i].u?climb/(U*500):D?-climb/(D*500):0})}
   S.forEach(s=>{z+=s.g*s.d;s.h=z});return S}
+// Exact settings. pm: EV | HEV | Intelligent. dm: Eco | Normal | Sport.
+function advise(S,o,p){
+  const b=p.best,keep=o.res>=25,all=b.mode.every(x=>x);
+  const dm=k=>o.tkg>=1500&&k==='climb'?'Sport':o.tkg||k==='climb'?'Normal':'Eco';
+  let at=0,G=[];S.forEach((s,i)=>{const k=p.legs.find(l=>i<l.b).kind,pm=keep&&!all?'Intelligent':b.mode[i]?'EV':'HEV',d=dm(k),g=G.at(-1);
+    if(g&&g.pm===pm&&g.dm===d){g.d+=s.d;g.k.add(k)}else G.push({pm,dm:d,k:new Set([k]),a:at,d:s.d});at+=s.d});
+  const R=[];G.forEach(g=>{const q=R.at(-1);if(q&&(g.d<4000||q.pm===g.pm&&q.dm===g.dm)){q.d+=g.d;g.k.forEach(k=>q.k.add(k))}else R.push(g)});
+  if(R.length>1&&R[0].d<4000){R[1].a=0;R[1].d+=R[0].d;R.shift()}
+  return{steps:R,keep:keep&&!all,all}}
 /*END*/
 </script>
 <script>
@@ -183,23 +193,21 @@ function draw(){
  if($('trl').value==='lark')w.push(o.tkg>1411?'Check the Lark’s plate: Touring models are commonly limited to about 1,400 kg loaded.':'1,300 kg is a guess at a packed Lark. A weighbridge figure is better.');
  $('warn').textContent=w.join(' ');
  // settings
- const usesEV=b.mode.some(x=>x),allEV=b.mode.every(x=>x),mixed=b===p.mix&&b!==p.first,target=Math.round(Math.max(15,o.res)/5)*5,rows=[];
+ const usesEV=b.mode.some(x=>x),allEV=b.mode.every(x=>x),mixed=b===p.mix&&b!==p.first,target=Math.round(o.res/5)*5,rows=[],X=advise(S,o,p),f0=X.steps[0];
+ $('pm').textContent=f0.pm;$('dm').textContent=f0.dm;$('tgB').hidden=!X.keep;$('tg').textContent=target+'%';
+ $('why').textContent=X.all?'The whole trip should fit on battery, so the engine isn’t needed.':X.keep?(o.soc<=o.res?'You’re leaving at or below the charge you want to keep, so the engine will burn extra petrol to reach it. That extra isn’t in the estimate.':`Intelligent uses the battery down to ${target}%, then runs the engine to hold it there for camp.`):!usesEV?'There’s no spare battery to use, so run as a hybrid from the start.':'Use the cheap home charge first. Intelligent would hold back around 25 to 30%, which you’d replace with petrol.';
  const fullNeed=Math.min(100,Math.ceil((p.need/C.batt*100+Math.max(15,o.res))/5)*5);
  rows.push(['Charge',p.full?`Leave with ${Math.max(20,fullNeed)}% or more`:'Leave with 100%',p.full?'That covers the whole trip on battery.':'The trip is longer than the battery. Each 10% you leave home without costs about '+n1(Math.max(0,plan(S,{...o,soc:60}).best.L-plan(S,{...o,soc:70}).best.L))+' L.']);
- rows.push(['Power mode',allEV?'EV':!usesEV?'Hybrid (HEV)':mixed?'Swap between EV and hybrid':'EV first, then hybrid',allEV?'You should arrive without needing petrol.':!usesEV?'There is no spare battery above what you want on arrival.':mixed?`Saves ${n1(p.first.L-b.L)} L over using the battery first. Swap points are below.`:'Let it run electric until the battery reaches your target, then it carries on as a hybrid.']);
- rows.push(['Battery target',`${target}%`,o.res>15?'This is the charge you asked to keep for camp.':'Set the charge target this low so the engine isn’t burning petrol to fill the battery.']);
- rows.push(['Drive mode',o.tkg?'Normal':'Economy',o.tkg?'Economy can feel flat with a trailer on hills. Avoid Sport.':'Softer throttle, which helps keep the engine off.']);
  const drop=S.reduce((a,s)=>a+Math.max(0,-s.g*s.d),0);
- rows.push(['Regen',drop/km>6||o.tkg?'Highest':'Standard',`${Math.round(drop)} m of descending on this route. ${o.soc>95&&S.slice(0,20).reduce((a,s)=>a+s.g*s.d,0)<-80?'You start downhill, so leave at about 90% to give regen some room. ':''}Set it on the touchscreen before you leave.`]);
+ rows.push(['Regen',drop/km>6||o.tkg?'Highest':'Standard',`${Math.round(drop)} m of descending on this route. ${o.soc>95&&S.slice(0,20).reduce((a,s)=>a+s.g*s.d,0)<-80?'You start downhill, so leave at about 90% to give regen some room. ':''}It is only on the touchscreen, so set it before you leave.`]);
  rows.push(['Cruise at',`${o.cap} km/h or the limit`,'Easing off is the simplest way to save petrol. See the comparison below.']);
  rows.push(['Fuel stops',b.L*1.15<C.tank*.85?'None needed on a full tank':`Plan ${Math.ceil(b.L*1.15/(C.tank*.85))-1}`,`91 octane, 75 L tank. Allows a 15% reserve.`]);
  $('set').innerHTML=rows.map(x=>`<li><span class="mut">${x[0]}</span><div><b>${x[1]}</b><p>${x[2]}</p></div></li>`).join('');
  // legs
- const name={town:'town and slow roads',open:'open road',highway:'highway',climb:'long climb',descent:'long descent'};let at=0,G=[];
- S.forEach((s,i)=>{const l=p.legs.find(l=>i<l.b),g=G.at(-1);if(g&&g.m===b.mode[i]){g.d+=s.d;g.k.add(l.kind)}else G.push({m:b.mode[i],k:new Set([l.kind]),a:at,d:s.d});at+=s.d});
- const g2=[];G.forEach(g=>{const q=g2.at(-1);if(q&&(g.d<4000||q.m===g.m)){q.d+=g.d;g.k.forEach(k=>q.k.add(k))}else g2.push({...g})});
- $('simple').textContent=allEV?'Stay in EV the whole way.':mixed?`If swapping is a nuisance, use EV first. It costs about ${n1(p.first.L-b.L)} L more.`:usesEV?'No swapping needed. Saving the battery for later would gain almost nothing on this route.':'Stay in hybrid the whole way.';
- $('legs').innerHTML=g2.map(g=>`<div class="leg"><span class="tag ${g.m?'ev':''}">${g.m?'EV':'Hybrid'}</span><div>${Math.round(g.a/1000)} to ${Math.round((g.a+g.d)/1000)} km<br><span class="mut">${[...g.k].map(k=>name[k]).join(', ')}</span></div></div>`).join('');
+ const name={town:'town and slow roads',open:'open road',highway:'highway',climb:'long climb',descent:'long descent'};
+ $('legs').innerHTML=X.steps.map((g,i)=>{const q=X.steps[i-1],w=!q?'Start here.':q.pm==='EV'&&g.pm==='HEV'&&!mixed&&!X.steps.slice(i).some(z=>z.pm==='EV')?'Battery down to about 15%. The ute should change by itself; if not, press EV/HEV.':q.pm!==g.pm&&q.dm!==g.dm?`Press EV/HEV to ${g.pm} and change to ${g.dm}.`:q.pm!==g.pm?`Press EV/HEV to ${g.pm}.`:`Change drive mode to ${g.dm}.`;
+  return`<div class="leg"><span class="tag ${g.pm==='EV'?'ev':g.pm==='HEV'?'':'int'}">${g.pm}<br>${g.dm}</span><div>${Math.round(g.a/1000)} to ${Math.round((g.a+g.d)/1000)} km<br><span class="mut">${w} ${[...g.k].map(k=>name[k]).join(', ').replace(/^./,c=>c.toUpperCase())}.</span></div></div>`}).join('');
+ $('simple').textContent=(mixed&&!X.keep?`Too fiddly? Use EV first, then HEV. It costs about ${n1(p.first.L-b.L)} L more. `:'')+(X.steps.some(g=>g.dm==='Sport')?'Sport is only for the climb: it should hold lower gears with a heavy trailer. Change back at the top. ':'Leave Sport off: it uses more petrol. ')+'Don’t use 4H or 4L on sealed roads.';
  // bars
  const bars=(id,R)=>{const m=Math.max(...R.map(r=>r.L),.1);$(id).innerHTML=R.map(r=>`<div class="bar ${r.on?'on':''}"><span>${r.n}</span><i style="width:${r.L/m*100}%"></i><span>${n1(r.L)} L<small>${r.s}</small></span></div>`).join('')};
  bars('speeds',[80,90,100,110].map(c=>{const q=plan(S,{...o,cap:c}).best;return{n:c+' km/h',L:q.L,s:dur(q.t),on:c===o.cap}}));
