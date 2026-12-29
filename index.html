@@ -86,6 +86,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <label>Lowest battery (SOC), %<input id="res" type="number" inputmode="numeric" min="15" max="100"></label>
 <label>Leaving<input id="when" type="datetime-local"></label>
 <label>Petrol price, $/L<input id="price" type="number" inputmode="decimal" step="0.01" min="0"></label>
+<label>Tyres<select id="tyre"><option value="1">Standard road</option><option value="1.25">All-terrain</option><option value="1.45">Mud-terrain</option></select></label>
 </div><p class="mut" id="warn" style="margin-top:12px"></p></section>
 
 <section><h2>Before you set off</h2><ul class="set" id="set"></ul></section>
@@ -100,11 +101,11 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <label>Total climbing, m<input id="mc" type="number" inputmode="numeric" value="900" min="0"></label>
 </div><button id="mgo">Use these numbers</button></details>
 <details><summary>Send trips from Apple Maps</summary><p>Set this up once on your iPhone. After that, sharing a place or route from Apple Maps opens it here with both ends filled in.</p><ol><li>Open the Shortcuts app and tap +.</li><li>Add the action <b>Expand URL</b>. Tap its blank and choose <b>Shortcut Input</b>.</li><li>Add the action <b>URL Encode</b>. It should use the expanded URL.</li><li>Add the action <b>Open URLs</b>. Paste in the address below, then add <b>URL Encoded Text</b> straight after it.</li><li>Tap the shortcut’s name, rename it <b>Alpha Trip</b>, then tap the info button and turn on <b>Show in Share Sheet</b>.</li></ol><label>Address for step 4<input id="base" readonly></label><button id="copy">Copy address</button><p class="mut">Then in Apple Maps: Share, then Alpha Trip. It opens in Safari, which keeps its own saved trips, separate from the Home Screen app.</p></details>
-<details><summary>Teach it your ute</summary><p class="mut">After a trip, enter what the dash or bowser said. The estimate moves halfway toward your real figure each time. Set the load, speed and battery to match the trip first.</p><div class="g"><label>Actual petrol used, L<input id="act" type="number" inputmode="decimal" step="0.1" min="0"></label><button id="learn">Adjust estimates</button></div><p id="cal"></p><button id="uncal">Reset adjustment</button></details>
+<details><summary>Teach it your ute</summary><p class="mut">After a trip, enter what the dash or bowser said. The estimate moves halfway toward your real figure each time. Set the load, speed and battery to match the trip first.</p><div class="g"><label>Actual petrol used, L<input id="act" type="number" inputmode="decimal" step="0.1" min="0"></label><button id="learn">Adjust petrol</button><label>Highway km from full to 15%, no trailer<input id="evkm" type="number" inputmode="numeric" min="30" max="160"></label><button id="learnE">Set battery range</button></div><p id="cal"></p><button id="uncal">Reset adjustment</button></details>
 <details><summary>How it works, and how far to trust it</summary>
 <p>It splits your route into short pieces and works out the push needed for weight, wind drag, hills and stops. Petrol and battery losses are then set so the results land near published Australian road tests of this ute.</p>
 <p id="checks"></p>
-<p>Two owners’ reports also line up: 650 km from Canberra to Melbourne on 65 L, and 1,670 km of mixed driving at 8.1 L/100 km plus battery. Treat results as an estimate, give or take about 15% until you have taught it a few trips. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
+<p>Two owners’ reports also line up: 650 km from Canberra to Melbourne on 65 L, and 1,670 km of mixed driving at 8.1 L/100 km plus battery. Treat results as an estimate, within about 15 to 25% until you have taught it a few trips. Owners report anything from about 10 to 14.5 L/100 km on a flat battery, depending on tyres, hills and speed. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, lift kits, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
 <p>Mode advice uses GWM’s Australian brochure, Australian road tests and an owner’s report, not the owner’s manual. Some screens call Intelligent “Smart”, and Eco “Economy”. Below about 15% battery the ute runs as a hybrid whatever you choose. If your screen’s lowest Intelligent target is higher than the one shown, use the lowest it allows.</p>
 <p class="mut">Routes: OSRM and © OpenStreetMap contributors. Search: Photon by Komoot, with Open-Meteo and <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a> as backups. Hills and wind: Open-Meteo (Copernicus elevation data). The places you enter are sent to those services. Your settings and saved trips stay on this device. Free map services, for light personal use only.</p></details>
 <footer></footer>
@@ -112,16 +113,16 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <script src="leaflet.js"></script>
 <script>
 /*ENGINE*/
-const C={kerb:2810,batt:35,floor:15,motor:.85,regen:.6,aux:1,gain:.34,idle:15,hard:.006,store:.68,lhv:8.9,cda:1.35,crr:.011,tank:75};
+const C={kerb:2810,batt:31,floor:15,motor:.82,regen:.6,aux:1,gain:.34,idle:15,hard:.006,store:.68,lhv:8.9,cda:1.35,crr:.011,tank:75};
 // Fuel energy (kW) to make P kW at the wheels: engine directly, or topped-up battery at light load.
 const viaBatt=1/(C.gain*C.store),CHG=6; // CHG: assumed kW the engine puts back when below an Intelligent target
 function push(s,o){ // average wheel power kW, seconds, speed m/s
   const v=Math.min(s.v,o.cap/3.6),m=C.kerb+o.load+o.tkg,rho=1.225*288/(273+(s.temp??22))*Math.exp(-(s.h||0)/8500),a=v+(s.wind||0);
   const n=s.v*3.6<=62?1.5:s.v*3.6<=82?.25:0;
-  const F=m*9.81*(C.crr+s.g)+.5*rho*(C.cda+o.cda)*a*Math.abs(a)+n/1000*.5*m*v*v*.6;
+  const F=m*9.81*(C.crr*(o.tyre||1)+s.g)+.5*rho*(C.cda+o.cda)*a*Math.abs(a)+n/1000*.5*m*v*v*.6;
   return{P:F*v/1000,t:s.d/v+n*s.d/1000*18,tm:s.d/v,v}}
 function cost(s,o){const p=push(s,o),h=p.tm/3600,ha=p.t/3600;
-  const e=(p.P>=0?p.P/C.motor:Math.max(p.P,-60)*C.regen)*h+C.aux*ha;
+  const e=((p.P>=0?p.P/C.motor:Math.max(p.P,-60)*C.regen)*h+C.aux*ha)*(p.P>=0?o.ke||1:1);
   const f=(p.P>=0?Math.min(p.P/C.gain+C.idle+C.hard*p.P*p.P,p.P/C.motor*viaBatt):Math.max(p.P,-60)*C.regen*viaBatt)*h+C.aux*viaBatt*ha;
   return{e,f:f*o.k,t:p.t,P:p.P}}
 function legsOf(S,o){
@@ -151,7 +152,7 @@ function plan(S,o){
     if(l.e<=left){for(let i=l.a;i<l.b;i++)want[i]=1;left-=l.e}
     else{let i=l.a,d=0,u=0;while(i<l.b&&u+cs[i].e<=left){u+=cs[i].e;d+=S[i].d;i++}if(d>=2000){for(let j=l.a;j<i;j++)want[j]=1;left-=u}}}
   let mix=run(S,o,want);if(first.L<=mix.L+.005)mix=first;
-  return{first,hold,mix,legs,need,full:need<=avail,avail,best:mix.L<first.L-.3?mix:first,tot:S.reduce((a,s)=>a+s.d,0)}}
+  return{first,hold,mix,legs,need,full:need<=avail,avail,best:first,tot:S.reduce((a,s)=>a+s.d,0)}}
 function manual(t,o,h,climb){
   const S=[],add=(km,k)=>{for(let i=0;i<Math.round(km*2);i++)S.push({d:500,v:k/3.6,g:0,h:0})};
   add(t/2,50);add(o,85);add(h,110);add(t/2,50);
@@ -175,20 +176,20 @@ function advise(S,o,p){
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n1=x=>x.toFixed(1),dur=t=>{const m=Math.round(t/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const T=[['none','Nothing',0,0,110],['lark','Jayco Lark, folded',1300,.4,100],['box','Box trailer',750,.35,100],['boat','Boat',1800,.6,100],['pop','Pop-top caravan',2100,1,100],['van','Full-height caravan',2500,1.2,100]];
 $('trl').innerHTML=T.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('');
-const DEF={from:'',to:'',trl:'none',tkg:0,load:250,cap:'110',soc:100,res:15,price:1.9,k:1,A:null,B:null};
+const DEF={from:'',to:'',trl:'none',tkg:0,load:250,cap:'110',soc:100,res:15,price:1.9,tyre:'1',k:1,ke:1,A:null,B:null};
 let st={...DEF};try{st={...DEF,...JSON.parse(localStorage.alphaTrip||'{}')}}catch{}
-const F=['from','to','trl','tkg','load','cap','soc','res','price'];F.forEach(k=>$(k).value=st[k]);
+const F=['from','to','trl','tkg','load','cap','soc','res','price','tyre'];F.forEach(k=>$(k).value=st[k]);
 {const d=new Date(Date.now()+36e5);d.setMinutes(0);$('when').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
 const save=()=>{try{localStorage.alphaTrip=JSON.stringify(st)}catch{}};
 let routes=[{S:manual(15,45,160,900),demo:1}],cur=0,map,lay,seq=0,last;
 const num=(k,a,b)=>{const v=parseFloat($(k).value);return Math.min(b,Math.max(a,isFinite(v)?v:DEF[k]??a))};
-const opts=()=>({tkg:$('trl').value==='none'?0:num('tkg',0,3500),load:num('load',0,1500),cap:+$('cap').value,soc:num('soc',0,100),res:num('res',15,100),cda:T.find(t=>t[0]===$('trl').value)[3],k:st.k});
+const opts=()=>({tkg:$('trl').value==='none'?0:num('tkg',0,3500),load:num('load',0,1500),cap:+$('cap').value,soc:num('soc',0,100),res:num('res',15,100),cda:T.find(t=>t[0]===$('trl').value)[3],k:st.k,ke:st.ke,tyre:+$('tyre').value});
 const say=(m)=>$('msg').textContent=m;
 
 function draw(){
  const r=routes[cur],S=r.S,o=opts(),p=plan(S,o),b=p.best,km=p.tot/1000;last=b;
  $('L').innerHTML=n1(b.L)+' <span>L</span>';$('L100').textContent=n1(b.L/km*100)+' L/100 km';
- $('rng').textContent=b.L<.05?'Fits on battery alone':'Likely '+n1(b.L*.85)+' to '+n1(b.L*1.15)+' L';
+ $('rng').textContent=b.L<.05?'Fits on battery alone':'Likely '+n1(b.L*.85)+' to '+n1(b.L*1.25)+' L';
  const price=num('price',0,9);
  $('facts').innerHTML=[['Distance',Math.round(km)+' km'],['Driving',dur(b.t)],['Petrol cost','$'+(b.L*price).toFixed(2)],[b.use<-.05?'Battery gained':'Battery used',n1(Math.abs(b.use))+' kWh']].map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('');
  const lowest=Math.max(15,o.res),up=o.soc<lowest,atMin=!up&&b.end<=lowest+1.5&&b.soc.some((x,i)=>!b.mode[i]&&x<=lowest+1.5);
@@ -211,6 +212,7 @@ function draw(){
  rows.push(['Regen',drop/km>6||o.tkg?'Highest':'Standard',`${Math.round(drop)} m of descending on this route. ${o.soc>95&&S.slice(0,20).reduce((a,s)=>a+s.g*s.d,0)<-80?'You start downhill, so leave at about 90% to give regen some room. ':''}It is only on the touchscreen, so set it before you leave.`]);
  rows.push(['Cruise at',`${o.cap} km/h or the limit`,'Easing off is the simplest way to save petrol. See the comparison below.']);
  rows.push(['Fuel stops',b.L*1.15<C.tank*.85?'None needed on a full tank':`Plan ${Math.ceil(b.L*1.15/(C.tank*.85))-1}`,`91 octane, 75 L tank. Allows a 15% reserve.`]);
+ if(b.L>.5&&b.use>3){const v=(p.hold.L-b.L)/b.use*.9*price;rows.push(['Public charging',`Worth it under $${v.toFixed(2)} a kWh`,'Above that, petrol is cheaper for this trip.'])}
  $('set').innerHTML=rows.map(x=>`<li><span class="mut">${x[0]}</span><div><b>${x[1]}</b><p>${x[2]}</p></div></li>`).join('');
  // legs
  const name={town:'town and slow roads',open:'open road',highway:'highway',climb:'long climb',descent:'long descent'};
@@ -221,8 +223,8 @@ function draw(){
  // bars
  const bars=(id,R)=>{const m=Math.max(...R.map(r=>r.L),.1);$(id).innerHTML=R.map(r=>`<div class="bar ${r.on?'on':''}"><span>${r.n}</span><i style="width:${r.L/m*100}%"></i><span>${n1(r.L)} L<small>${r.s}</small></span></div>`).join('')};
  bars('speeds',[80,90,100,110].map(c=>{const q=plan(S,{...o,cap:c}).best;return{n:c+' km/h',L:q.L,s:dur(q.t),on:c===o.cap}}));
- bars('modes',[...(p.mix!==p.first?[{n:'Swapping',L:p.mix.L,on:mixed}]:[]),{n:'EV first',L:p.first.L,on:b===p.first},{n:'Hybrid only',L:p.hold.L}].map(x=>({...x,s:n1(x.L/km*100)+' L/100'})));
- $('cal').textContent=st.k===1?'No adjustment yet.':`Petrol estimates are adjusted by ${st.k>1?'+':''}${Math.round((st.k-1)*100)}% from your real trips.`;
+ bars('modes',[{n:'EV first',L:p.first.L,on:true},{n:'Flat battery',L:p.hold.L}].map(x=>({...x,s:n1(x.L/km*100)+' L/100'})));
+ {const pc=x=>(x>1?'+':'')+Math.round((x-1)*100)+'%';$('cal').textContent=st.k===1&&st.ke===1?'No adjustment yet.':`Petrol use ${pc(st.k)}, battery use ${pc(st.ke)}, from your real trips.`}
  $('alts').hidden=routes.length<2;$('alts').innerHTML=routes.length<2?'':routes.map((r,i)=>{const q=plan(r.S,o);return`<button data-i="${i}" aria-pressed="${i===cur}">${i?'Alternative':'Fastest'}<br>${n1(q.best.L)} L<br>${Math.round(q.tot/1000)} km, ${dur(q.best.t)}</button>`}).join('');
  profile(S,b);mapIt(r,b);
  if(r.demo)$('heroL').textContent='Petrol for an example 220 km trip';else $('heroL').textContent='Petrol for the trip';
@@ -325,9 +327,11 @@ F.slice(3).forEach(k=>$(k).addEventListener('input',keep));
 $('when').addEventListener('change',()=>{if(!routes[0].demo&&$('to').value)go()});
 $('mgo').onclick=()=>{const v=k=>Math.min(3000,Math.max(0,parseFloat($(k).value)||0)),S=manual(v('mt'),v('mo'),v('mh'),v('mc'));if(!S.length)return;seq++;$('go').disabled=false;routes=[{S}];cur=0;say('Using your hand-entered trip.');draw();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 $('learn').onclick=()=>{const a=parseFloat($('act').value);if(!(a>0)||last.L<1){$('cal').textContent='Needs a trip that used at least 1 L of petrol.';return}st.k=Math.min(1.5,Math.max(.6,st.k*Math.sqrt(a/last.L)));$('act').value='';save();draw()};
-$('uncal').onclick=()=>{st.k=1;save();draw()};
+const evRef=()=>C.batt*.85/cost({d:1000,v:100/3.6,g:0,h:50},{load:200,tkg:0,cda:0,cap:110,k:1,ke:1,tyre:+$('tyre').value}).e;
+$('learnE').onclick=()=>{const a=parseFloat($('evkm').value);if(!(a>=30&&a<=160)){$('cal').textContent='Enter a range between 30 and 160 km.';return}st.ke=Math.min(2,Math.max(.6,evRef()/a));$('evkm').value='';save();draw()};
+$('uncal').onclick=()=>{st.k=st.ke=1;save();draw()};
 {const flat=(k,o)=>{const s={d:1000,v:k/3.6,g:0,h:50};return cost(s,{load:150,tkg:0,cda:0,cap:110,k:1,...o})},l=(k,o)=>n1(flat(k,o).f/C.lhv*100);
-$('checks').innerHTML=`On flat road the model gives ${l(100,{})} L/100 km with a flat battery and nothing on the back; testers saw about 10 to 12. With a 2.1 t pop-top and a loaded tray it gives ${l(95,{load:510,tkg:2100,cda:1})}; Drive saw about 17. With a 2.5 t van it gives ${l(90,{load:200,tkg:2500,cda:1.2})}; Outback Travel Australia saw about 16. On battery at 100 km/h it gives ${Math.round(flat(100,{}).e*100)} kWh/100 km; Drive saw 30 to 35.`}
+$('checks').innerHTML=`On flat road the model gives ${l(100,{})} L/100 km with a flat battery and nothing on the back; testers saw about 10 to 12. With a 2.1 t pop-top and a loaded tray it gives ${l(95,{load:510,tkg:2100,cda:1})}; Drive saw about 17. With a 2.5 t van it gives ${l(90,{load:200,tkg:2500,cda:1.2})}; Outback Travel Australia saw about 16. On battery at 100 km/h it gives ${Math.round(flat(100,{}).e*100)} kWh/100 km; Drive saw 30 to 35. That is about ${Math.round(C.batt*.85/flat(100,{}).e)} km from full to 15%; owners and testers report 77 to 80.`}
 const ro=new ResizeObserver(()=>{if(last)profile(routes[cur].S,last)});ro.observe($('prof'));
 list();{const l=read('alphaLast',null);if(l&&st.A&&st.B){routes=[l];say('Your last trip. Tap Plan this trip to refresh the wind.')}}draw();
 const inlink=()=>{const m=location.hash.match(/^#link=(.+)/s);if(!m)return;history.replaceState(null,'',location.pathname);let v=m[1];for(let i=0;i<2&&!/^https?:\/\//.test(v);i++)try{v=decodeURIComponent(v)}catch{break}
