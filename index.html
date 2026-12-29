@@ -104,7 +104,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <details><summary>How it works, and how far to trust it</summary>
 <p>It splits your route into short pieces and works out the push needed for weight, wind drag, hills and stops. Petrol and battery losses are then set so the results land near published Australian road tests of this ute.</p>
 <p id="checks"></p>
-<p>Treat results as an estimate, give or take about 15% until you have taught it a few trips. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
+<p>Two owners’ reports also line up: 650 km from Canberra to Melbourne on 65 L, and 1,670 km of mixed driving at 8.1 L/100 km plus battery. Treat results as an estimate, give or take about 15% until you have taught it a few trips. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
 <p>Mode advice uses GWM’s Australian brochure, Australian road tests and an owner’s report, not the owner’s manual. Some screens call Intelligent “Smart”, and Eco “Economy”. Below about 15% battery the ute runs as a hybrid whatever you choose. If your screen’s lowest Intelligent target is higher than the one shown, use the lowest it allows.</p>
 <p class="mut">Routes: OSRM and © OpenStreetMap contributors. Search: Photon by Komoot, with Open-Meteo and <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a> as backups. Hills and wind: Open-Meteo (Copernicus elevation data). The places you enter are sent to those services. Your settings and saved trips stay on this device. Free map services, for light personal use only.</p></details>
 <footer></footer>
@@ -112,9 +112,9 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <script src="leaflet.js"></script>
 <script>
 /*ENGINE*/
-const C={kerb:2810,batt:35,floor:15,motor:.85,regen:.65,aux:1,gain:.34,idle:20,lhv:8.9,cda:1.35,crr:.011,tank:75};
+const C={kerb:2810,batt:35,floor:15,motor:.85,regen:.6,aux:1,gain:.34,idle:15,hard:.006,store:.68,lhv:8.9,cda:1.35,crr:.011,tank:75};
 // Fuel energy (kW) to make P kW at the wheels: engine directly, or topped-up battery at light load.
-const viaBatt=1/(C.gain*.85),CHG=6; // CHG: assumed kW the engine puts back when below an Intelligent target
+const viaBatt=1/(C.gain*C.store),CHG=6; // CHG: assumed kW the engine puts back when below an Intelligent target
 function push(s,o){ // average wheel power kW, seconds, speed m/s
   const v=Math.min(s.v,o.cap/3.6),m=C.kerb+o.load+o.tkg,rho=1.225*288/(273+(s.temp??22))*Math.exp(-(s.h||0)/8500),a=v+(s.wind||0);
   const n=s.v*3.6<=62?1.5:s.v*3.6<=82?.25:0;
@@ -122,7 +122,7 @@ function push(s,o){ // average wheel power kW, seconds, speed m/s
   return{P:F*v/1000,t:s.d/v+n*s.d/1000*18,tm:s.d/v,v}}
 function cost(s,o){const p=push(s,o),h=p.tm/3600,ha=p.t/3600;
   const e=(p.P>=0?p.P/C.motor:Math.max(p.P,-60)*C.regen)*h+C.aux*ha;
-  const f=(p.P>=0?Math.min(p.P/C.gain+C.idle,p.P/C.motor*viaBatt):Math.max(p.P,-60)*C.regen*viaBatt)*h+C.aux*viaBatt*ha;
+  const f=(p.P>=0?Math.min(p.P/C.gain+C.idle+C.hard*p.P*p.P,p.P/C.motor*viaBatt):Math.max(p.P,-60)*C.regen*viaBatt)*h+C.aux*viaBatt*ha;
   return{e,f:f*o.k,t:p.t,P:p.P}}
 function legsOf(S,o){
   const kind=S.map((s,i)=>{let d=0,z=0;for(let j=i;j>=0&&d<1500;j--){d+=S[j].d;z+=S[j].d*S[j].g}for(let j=i+1;j<S.length&&d<3000;j++){d+=S[j].d;z+=S[j].d*S[j].g}
