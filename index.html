@@ -98,6 +98,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <label>Highway, km<input id="mh" type="number" inputmode="numeric" value="160" min="0"></label>
 <label>Total climbing, m<input id="mc" type="number" inputmode="numeric" value="900" min="0"></label>
 </div><button id="mgo">Use these numbers</button></details>
+<details><summary>Send trips from Apple Maps</summary><p>Set this up once on your iPhone. After that, sharing a place or route from Apple Maps opens it here with both ends filled in.</p><ol><li>Open the Shortcuts app and tap +.</li><li>Add the action <b>Expand URL</b>. Tap its blank and choose <b>Shortcut Input</b>.</li><li>Add the action <b>URL Encode</b>. It should use the expanded URL.</li><li>Add the action <b>Open URLs</b>. Paste in the address below, then add <b>URL Encoded Text</b> straight after it.</li><li>Tap the shortcut’s name, rename it <b>Alpha Trip</b>, then tap the info button and turn on <b>Show in Share Sheet</b>.</li></ol><label>Address for step 4<input id="base" readonly></label><button id="copy">Copy address</button><p class="mut">Then in Apple Maps: Share, then Alpha Trip. It opens in Safari, which keeps its own saved trips, separate from the Home Screen app.</p></details>
 <details><summary>Teach it your ute</summary><p class="mut">After a trip, enter what the dash or bowser said. The estimate moves halfway toward your real figure each time. Set the load, speed and battery to match the trip first.</p><div class="g"><label>Actual petrol used, L<input id="act" type="number" inputmode="decimal" step="0.1" min="0"></label><button id="learn">Adjust estimates</button></div><p id="cal"></p><button id="uncal">Reset adjustment</button></details>
 <details><summary>How it works, and how far to trust it</summary>
 <p>It splits your route into short pieces and works out the push needed for weight, wind drag, hills and stops. Petrol and battery losses are then set so the results land near published Australian road tests of this ute.</p>
@@ -204,7 +205,7 @@ function draw(){
  bars('speeds',[80,90,100,110].map(c=>{const q=plan(S,{...o,cap:c}).best;return{n:c+' km/h',L:q.L,s:dur(q.t),on:c===o.cap}}));
  bars('modes',[...(p.mix!==p.first?[{n:'Swapping',L:p.mix.L,on:mixed}]:[]),{n:'EV first',L:p.first.L,on:b===p.first},{n:'Hybrid only',L:p.hold.L}].map(x=>({...x,s:n1(x.L/km*100)+' L/100'})));
  $('cal').textContent=st.k===1?'No adjustment yet.':`Petrol estimates are adjusted by ${st.k>1?'+':''}${Math.round((st.k-1)*100)}% from your real trips.`;
- $('alts').hidden=routes.length<2;$('alts').innerHTML=routes.length<2?'':routes.map((r,i)=>{const q=plan(r.S,o);return`<button data-i="${i}" aria-pressed="${i===cur}">${n1(q.best.L)} L<br>${Math.round(q.tot/1000)} km, ${dur(q.best.t)}</button>`}).join('');
+ $('alts').hidden=routes.length<2;$('alts').innerHTML=routes.length<2?'':routes.map((r,i)=>{const q=plan(r.S,o);return`<button data-i="${i}" aria-pressed="${i===cur}">${i?'Alternative':'Fastest'}<br>${n1(q.best.L)} L<br>${Math.round(q.tot/1000)} km, ${dur(q.best.t)}</button>`}).join('');
  profile(S,b);mapIt(r,b);
  if(r.demo)$('heroL').textContent='Petrol for an example 220 km trip';else $('heroL').textContent='Petrol for the trip';
 }
@@ -225,7 +226,13 @@ const photon=async(q,n)=>(await get('https://photon.komoot.io/api/?limit='+n+'&l
 const towns=async(q,n)=>((await get('https://geocoding-api.open-meteo.com/v1/search?count='+n+'&countryCode=AU&name='+encodeURIComponent(q.split(',')[0]))).results||[]).map(r=>({n:r.name,s:[r.admin2,r.admin1].filter(Boolean).join(', '),lat:r.latitude,lon:r.longitude}));
 const nomi=async q=>(await get('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=au&q='+encodeURIComponent(q))).map(r=>({n:r.name||r.display_name.split(',')[0],s:'',lat:+r.lat,lon:+r.lon}));
 const suggest=async(q,n)=>{try{return await photon(q,n)}catch{return towns(q,n)}};
-const locate=async q=>{try{const r=await photon(q,1);if(r.length)return r[0]}catch{}return(await nomi(q))[0]};
+const locate=async q=>{q=q.replace(/,?\s*Australia$/i,'');const street=/^\d/.test(q),parts=q.split(',').map(x=>x.trim()).filter(Boolean);
+ // Accept Photon's first answer only if it shares the place's first real word; otherwise ask for the full address.
+ const w=(parts[0].match(/[a-z]{3,}/gi)||[''])[0].toLowerCase();
+ if(/\b\d{4}$/.test(q)){try{const x=(await nomi(q))[0];if(x)return x;await new Promise(f=>setTimeout(f,1100))}catch{}} // full postal address
+ try{const x=await photon(q,1);if(x[0]&&(!w||(x[0].n+' '+x[0].s).toLowerCase().includes(w)))return x[0]}catch{}
+ const x=(await nomi(q))[0];if(x||parts.length<2)return x;await new Promise(f=>setTimeout(f,1100));
+ const y=(await nomi(street?q.replace(/^[\d\/-]+[a-z]?\s+/i,''):parts.slice(1).join(', ')))[0];if(y)y.near=1;return y};
 function coords(s){let t=s;try{t=decodeURIComponent(s)}catch{}const m=t.match(/(?:coordinate|daddr|sll|ll|q|@)=?\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)/)||t.match(/^\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)\s*$/);return m&&{n:'Pinned place',s:'',lat:+m[1],lon:+m[2]}}
 for(const[id,key]of[['from','A'],['to','B']]){let t,c=0;const box=$(id+'S');
  $(id).addEventListener('input',()=>{st[key]=null;st[id]=$(id).value;save();clearTimeout(t);const q=$(id).value.trim(),me=++c;if(q.length<3||coords(q)||/^https?:/.test(q)){box.hidden=true;return}
@@ -233,9 +240,14 @@ for(const[id,key]of[['from','A'],['to','B']]){let t,c=0;const box=$(id+'S');
  $(id).addEventListener('focus',()=>$(id).select());
  $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){c++;clearTimeout(t);box.hidden=true;$(id).blur();go()}if(e.key==='Escape')box.hidden=true});
  document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&e.target!==$(id))box.hidden=true})}
+// A map link can carry both ends of a trip. Fills the boxes and says what it found.
+function openLink(v){let u;try{u=new URL(v.trim())}catch{return 0}if(!/^https?:$/.test(u.protocol))return 0;
+ const g=(...k)=>{for(const x of k){const y=u.searchParams.get(x);if(y)return y.trim()}return''};
+ const c=g('coordinate','ll'),b=g('destination','daddr','address')||c||g('name','q','query'),a=g('source','origin','saddr');
+ const put=(id,key,t,xy)=>{const m=xy&&coords(xy);st[key]=m?{...m,n:t}:null;st[id]=$(id).value=t};
+ if(!b&&!a)return 0;if(b)put('to','B',g('name')&&c?g('name'):b,c||g('destination-coordinate'));if(a&&!/^(current|my) location$/i.test(a))put('from','A',a);save();return 1}
 async function place(id,key){if(st[key])return st[key];const v=$(id).value.trim();if(!v)throw Error(id==='to'?'Enter where you’re going.':'Enter where you’re starting.');
- const c=coords(v);if(c)return st[key]=c;let q=v;if(/^https?:/.test(v)){let m;try{const u=new URL(v);m=u.searchParams.get('address')||u.searchParams.get('daddr')||u.searchParams.get('name')||u.searchParams.get('q')}catch{}if(!m)throw Error('That short link can’t be read here. Copy the address from the map app instead.');q=m}
- const r=await locate(q);if(!r)throw Error('Couldn’t find “'+v+'”. Try adding the town.');return st[key]=r}
+ const c=coords(v);if(c)return st[key]=c;const q=v;const r=await locate(q);if(!r)throw Error('Couldn’t find “'+v+'”. Try adding the town.');return st[key]=r}
 
 async function build(R,wx){
  const co=R.geometry.coordinates,an=R.legs.flatMap(l=>l.annotation.distance),du=R.legs.flatMap(l=>l.annotation.duration),tot=an.reduce((a,b)=>a+b,0),n=Math.max(4,Math.min(399,Math.ceil(tot/300))),bin=tot/n;
@@ -252,15 +264,16 @@ async function weather(R){const co=R.geometry.coordinates,t0=new Date($('when').
  const P=[.1,.35,.6,.9].map(f=>co[Math.floor(f*(co.length-1))]);
  try{const j=await get('https://api.open-meteo.com/v1/forecast?forecast_days=16&timeformat=unixtime&wind_speed_unit=ms&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&latitude='+P.map(p=>p[1].toFixed(2))+'&longitude='+P.map(p=>p[0].toFixed(2)));return j.map(x=>({...x.hourly,t0}))}catch{return null}}
 async function go(){const me=++seq;$('go').disabled=true;say('Finding the route…');
- try{const A=await place('from','A'),B=await place('to','B');save();
+ try{for(const id of['to','from']){const v=$(id).value.trim();if(/^https?:/.test(v)&&!openLink(v)&&!coords(v))throw Error(/maps\.apple\/|goo\.gl/.test(v)?'Short links can’t be opened by a web page. Use the Shortcut under “Send trips from Apple Maps” below, or paste the address.':'No address found in that link. Paste the address instead.')}
+  const A=await place('from','A'),B=await place('to','B');save();
   const path=`${A.lon.toFixed(5)},${A.lat.toFixed(5)};${B.lon.toFixed(5)},${B.lat.toFixed(5)}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2`;
   let j;try{j=await get('https://router.project-osrm.org/route/v1/driving/'+path)}catch{j=await get('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+path)}
   if(j.code!=='Ok'||!j.routes?.length)throw Error('No road route found between those places.');
   say('Checking hills and wind…');const wx=await weather(j.routes[0]),R=[];
   for(const r of j.routes.slice(0,3)){try{R.push(await build(r,wx))}catch(e){if(!R.length)throw Error('Got the route but not the hills. Try again in a minute.')}}
-  if(me!==seq)return;routes=R;cur=0;const o=opts();R.forEach((r,i)=>{if(plan(r.S,o).best.L<plan(R[cur].S,o).best.L-.05)cur=i});
+  if(me!==seq)return;const o=opts();R.sort((a,b)=>plan(a.S,o).best.t-plan(b.S,o).best.t);routes=R;cur=0;
   $('msg').textContent='';const a=document.createElement('a');a.href=`https://maps.apple.com/?saddr=${A.lat},${A.lon}&daddr=${B.lat},${B.lon}&dirflg=d`;a.textContent='Navigate in Apple Maps';a.style.color='#ffd84a';$('msg').append(a,wx?' Wind forecast included.':' No wind forecast for that date, so calm air is assumed.');
-  if(R.length>1)$('msg').append(' The route using the least petrol is selected.');write('alphaLast',pack(R[cur]));draw()}
+  if(R.length>1)$('msg').append(' The fastest route is selected.');const near=[A,B].filter(x=>x.near).length;if(near)$('msg').append(' Exact address not found, so this uses the nearest street or town.');write('alphaLast',pack(R[cur]));draw()}
  catch(e){if(me===seq)say(/fetch|abort|load failed|^\d+$/i.test(e.message+e.name)?'Couldn’t reach the map services. Check your signal, or enter the trip by hand below.':e.message)}
  finally{if(me===seq)$('go').disabled=false}}
 
@@ -297,6 +310,10 @@ $('uncal').onclick=()=>{st.k=1;save();draw()};
 $('checks').innerHTML=`On flat road the model gives ${l(100,{})} L/100 km with a flat battery and nothing on the back; testers saw about 10 to 12. With a 2.1 t pop-top and a loaded tray it gives ${l(95,{load:510,tkg:2100,cda:1})}; Drive saw about 17. With a 2.5 t van it gives ${l(90,{load:200,tkg:2500,cda:1.2})}; Outback Travel Australia saw about 16. On battery at 100 km/h it gives ${Math.round(flat(100,{}).e*100)} kWh/100 km; Drive saw 30 to 35.`}
 const ro=new ResizeObserver(()=>{if(last)profile(routes[cur].S,last)});ro.observe($('prof'));
 list();{const l=read('alphaLast',null);if(l&&st.A&&st.B){routes=[l];say('Your last trip. Tap Plan this trip to refresh the wind.')}}draw();
+const inlink=()=>{const m=location.hash.match(/^#link=(.+)/s);if(!m)return;history.replaceState(null,'',location.pathname);let v=m[1];for(let i=0;i<2&&!/^https?:\/\//.test(v);i++)try{v=decodeURIComponent(v)}catch{break}
+ if(openLink(v)){if($('from').value)go();else say('Add where you’re starting, then tap Plan this trip.')}else say('No address found in that link. Paste the address instead.')};
+$('base').value=location.origin+location.pathname+'#link=';$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('base').value);$('copy').textContent='Copied'}catch{$('base').select()}};
+addEventListener('hashchange',inlink);inlink();
 }
 </script>
 </body>
