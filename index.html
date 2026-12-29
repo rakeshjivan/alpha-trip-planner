@@ -283,8 +283,12 @@ const locate=async q=>{q=q.replace(/,?\s*Australia$/i,'');const street=/^\d/.tes
  const w=(parts[0].match(/[a-z]{3,}/gi)||[''])[0].toLowerCase();
  if(/\b\d{4}$/.test(q)){try{const x=(await nomi(q))[0];if(x)return x;await new Promise(f=>setTimeout(f,1100))}catch{}} // full postal address
  try{const x=await photon(q,1);if(x[0]&&(!w||(x[0].n+' '+x[0].s).toLowerCase().includes(w)))return x[0]}catch{}
- const x=(await nomi(q))[0];if(x||parts.length<2)return x;await new Promise(f=>setTimeout(f,1100));
- const y=(await nomi(street?q.replace(/^[\d\/-]+[a-z]?\s+/i,''):parts.slice(1).join(', ')))[0];if(y)y.near=1;return y};
+ try{const x=(await nomi(q))[0];if(x)return x;if(parts.length>1){await new Promise(f=>setTimeout(f,1100));
+ const y=(await nomi(street?q.replace(/^[\d\/-]+[a-z]?\s+/i,''):parts.slice(1).join(', ')))[0];if(y){y.near=1;return y}}}catch{}
+ // both address services failed or found nothing: use the town
+ const ST={QLD:'Queensland',NSW:'New South Wales',VIC:'Victoria',SA:'South Australia',WA:'Western Australia',TAS:'Tasmania',NT:'Northern Territory',ACT:'Australian Capital Territory'},m=q.match(/\b(QLD|NSW|VIC|SA|WA|TAS|NT|ACT)\b/i),full=m?ST[m[1].toUpperCase()]:Object.values(ST).find(x=>q.toLowerCase().includes(x.toLowerCase()));
+ for(let i=parts.length-1;i>=0;i--){const t=parts[i].replace(/\b(QLD|NSW|VIC|SA|WA|TAS|NT|ACT)\b.*$/i,'').replace(/\b\d{4}$/,'').trim();if(!t||/^\d/.test(t)||Object.values(ST).includes(t))continue;
+  const R=await towns(t,8),z=R.find(x=>!full||x.s.includes(full));if(z){if(i>0)z.near=1;return z}}};
 function coords(s){let t=s;try{t=decodeURIComponent(s)}catch{}const m=t.match(/(?:coordinate|daddr|sll|ll|q|@)=?\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)/)||t.match(/^\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)\s*$/);return m&&{n:'Pinned place',s:'',lat:+m[1],lon:+m[2]}}
 for(const[id,key]of[['from','A'],['to','B']]){let t,c=0;const box=$(id+'S');
  $(id).addEventListener('input',()=>{st[key]=null;st[id]=$(id).value;save();clearTimeout(t);const q=$(id).value.trim(),me=++c;if(q.length<3||coords(q)||/^https?:/.test(q)){box.hidden=true;return}
