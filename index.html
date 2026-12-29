@@ -47,7 +47,7 @@ header label{color:#cfe0da;margin-top:12px}
 .hero dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:15px;align-content:center}dt{color:var(--mut)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .set{display:grid;gap:0;margin:0;padding:0;list-style:none}.set li{padding:11px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:118px 1fr;gap:12px}
 .set b{font-weight:650}.set p{font-size:14px;color:var(--mut)}
-.leg{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.ch{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.ch p{font-size:14px;color:var(--mut)}.ch button{font-size:15px}#chB:not(:empty){background:var(--soft);border-radius:14px;padding:4px 15px;margin-top:12px}#chB .ch{border:0}.leg{display:grid;grid-template-columns:104px 1fr;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .tag{align-self:start;text-align:center;border-radius:8px;padding:4px 0;font-weight:650;color:#fff;background:#c23d17}.tag.ev{background:#0670bd}.tag.int{background:#4c5f58}
 svg{display:block;width:100%;height:170px;overflow:visible}svg text{font-size:13px;fill:var(--mut)}
 .dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:12px}.dash>div{background:var(--deep);color:#fff;border-radius:14px;padding:13px 15px}.dash span{display:block;font-size:14px;color:#cfe0da}.dash b{font-size:28px;line-height:1.2;letter-spacing:-.02em}.key span{margin-right:16px}.key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;background:var(--fuel)}.key .e{background:var(--ev)}
@@ -90,6 +90,7 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 </div><p class="mut" id="warn" style="margin-top:12px"></p></section>
 
 <section><h2>Before you set off</h2><ul class="set" id="set"></ul></section>
+<section id="chS" hidden><h2>Fast chargers on the way</h2><p id="chT"></p><div id="chB"></div><label style="max-width:240px;margin:14px 0">Public charging price, $/kWh (check your charger’s app)<input id="cpr" type="number" inputmode="decimal" step="0.01" min="0"></label><div id="chL"></div><p class="mut" id="chN"></p></section>
 <section><h2>Hills and power</h2><p class="key mut"><span><i class="e"></i>Electric</span><span><i></i>Petrol hybrid</span></p><svg id="prof" role="img" aria-label="Elevation along the route, coloured by power mode"></svg><h2 style="margin-top:26px">Battery along the way</h2><svg id="bat" style="height:120px" role="img" aria-label="Predicted battery level along the route"></svg></section>
 <section><h2>What speed costs you</h2><div id="speeds"></div></section>
 <section><h2>How the modes compare</h2><div id="modes"></div></section>
@@ -107,13 +108,13 @@ a{color:var(--ev)}footer{padding-bottom:calc(40px + env(safe-area-inset-bottom))
 <p id="checks"></p>
 <p>Two owners’ reports also line up: 650 km from Canberra to Melbourne on 65 L, and 1,670 km of mixed driving at 8.1 L/100 km plus battery. Treat results as an estimate, within about 15 to 25% until you have taught it a few trips. Owners report anything from about 10 to 14.5 L/100 km on a flat battery, depending on tyres, hills and speed. The Lark figure is modelled, not measured: no published test tows one with this ute. Traffic, lift kits, roof loads, tyre pressures and heavy air conditioning are not known to it.</p>
 <p>Mode advice uses GWM’s Australian brochure, Australian road tests and an owner’s report, not the owner’s manual. Some screens call Intelligent “Smart”, and Eco “Economy”. Below about 15% battery the ute runs as a hybrid whatever you choose. If your screen’s lowest Intelligent target is higher than the one shown, use the lowest it allows.</p>
-<p class="mut">Routes: OSRM and © OpenStreetMap contributors. Search: Photon by Komoot, with Open-Meteo and <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a> as backups. Hills and wind: Open-Meteo (Copernicus elevation data). The places you enter are sent to those services. Your settings and saved trips stay on this device. Free map services, for light personal use only.</p></details>
+<p class="mut">Routes: OSRM and © OpenStreetMap contributors. Search: Photon by Komoot, with Open-Meteo and <a href="https://operations.osmfoundation.org/policies/nominatim/">Nominatim</a> as backups. Chargers: Open Charge Map contributors, CC BY 4.0. Hills and wind: Open-Meteo (Copernicus elevation data). The places you enter are sent to those services. Your settings and saved trips stay on this device. Free map services, for light personal use only.</p></details>
 <footer></footer>
 </main>
 <script src="leaflet.js"></script>
 <script>
 /*ENGINE*/
-const C={kerb:2810,batt:31,floor:15,motor:.82,regen:.6,aux:1,gain:.34,idle:15,hard:.006,store:.68,lhv:8.9,cda:1.35,crr:.011,tank:75};
+const C={kerb:2810,batt:31,dc:36,floor:15,motor:.82,regen:.6,aux:1,gain:.34,idle:15,hard:.006,store:.68,lhv:8.9,cda:1.35,crr:.011,tank:75};
 // Fuel energy (kW) to make P kW at the wheels: engine directly, or topped-up battery at light load.
 const viaBatt=1/(C.gain*C.store),CHG=6; // CHG: assumed kW the engine puts back when below an Intelligent target
 function push(s,o){ // average wheel power kW, seconds, speed m/s
@@ -138,6 +139,7 @@ function legsOf(S,o){
 function run(S,o,want){ // drive it; falls back to hybrid at the battery floor
   let q=o.soc/100*C.batt,fl=Math.max(C.floor,Math.min(o.res,100))/100*C.batt,f=0,t=0,use=0,mode=[],soc=[];
   S.forEach((s,i)=>{const c=cost(s,o);t+=c.t;
+    if(o.stop&&o.stop.i===i){const n=Math.max(q,o.stop.to/100*C.batt);t+=n>q?300+(n-q)/C.dc*3600:0;q=n} // fast charge on the way
     if(want[i]&&c.P<=95&&(c.e<=0||q-c.e>=fl)){const n=Math.min(C.batt,q-c.e);use+=q-n;q=n;mode.push(1)}else{f+=c.f;mode.push(0);
       if(o.res>=25&&q<fl&&c.P>0){const add=Math.min(CHG*c.t/3600,fl-q);q+=add;use-=add;f+=add*viaBatt/.9*o.k}}
     soc.push(q/C.batt*100)});
@@ -164,11 +166,20 @@ function manual(t,o,h,climb){
 function advise(S,o,p){
   const b=p.best,keep=o.res>=25,all=b.mode.every(x=>x);
   const dm=k=>o.tkg>=1500&&k==='climb'?'Sport':o.tkg||k==='climb'?'Normal':'Eco';
-  let at=0,G=[];S.forEach((s,i)=>{const k=p.legs.find(l=>i<l.b).kind,pm=keep&&!all?'Intelligent':b.mode[i]?'EV':'HEV',d=dm(k),g=G.at(-1);
-    if(g&&g.pm===pm&&g.dm===d){g.d+=s.d;g.k.add(k)}else G.push({pm,dm:d,k:new Set([k]),a:at,d:s.d});at+=s.d});
-  const R=[];G.forEach(g=>{const q=R.at(-1);if(q&&(g.d<4000||q.pm===g.pm&&q.dm===g.dm)){q.d+=g.d;g.k.forEach(k=>q.k.add(k))}else R.push(g)});
-  if(R.length>1&&R[0].d<4000){R[1].a=0;R[1].d+=R[0].d;R.shift()}
+  let at=0,G=[];S.forEach((s,i)=>{const k=p.legs.find(l=>i<l.b).kind,pm=keep&&!all?'Intelligent':b.mode[i]?'EV':'HEV',d=dm(k),sp=o.stop&&o.stop.i===i&&i>0?o.stop:0,g=G.at(-1);
+    if(g&&!sp&&g.pm===pm&&g.dm===d){g.d+=s.d;g.k.add(k)}else G.push({pm,dm:d,k:new Set([k]),a:at,d:s.d,stop:sp});at+=s.d});
+  const R=[];G.forEach(g=>{const q=R.at(-1);if(q&&!g.stop&&(g.d<4000||q.pm===g.pm&&q.dm===g.dm)){q.d+=g.d;g.k.forEach(k=>q.k.add(k))}else R.push(g)});
+  if(R.length>1&&R[0].d<4000&&!R[1].stop){R[1].a=0;R[1].d+=R[0].d;R.shift()}
   return{steps:R,keep:keep&&!all,all}}
+// Chargers near the route. pts: [lat,lon] along it; idx: the point where each piece of S starts.
+function near(pts,idx,S,sites,max){
+  const kx=Math.cos(pts[0][0]*Math.PI/180)*111.32,ky=110.57,out=[];let a=90,b=-90,c=180,d=-180;
+  pts.forEach(p=>{a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])});
+  const step=Math.max(1,Math.floor(pts.length/3000)),Q=[];for(let i=0;i<pts.length;i+=step)Q.push(i);if(Q.at(-1)!==pts.length-1)Q.push(pts.length-1);
+  for(const s of sites){if(s[0]<a-.03||s[0]>b+.03||s[1]<c-.03||s[1]>d+.03)continue;let best=1e9,at=0;
+    for(let j=1;j<Q.length;j++){const p=pts[Q[j-1]],q=pts[Q[j]],x=(q[1]-p[1])*kx,y=(q[0]-p[0])*ky,u=(s[1]-p[1])*kx,v=(s[0]-p[0])*ky,l=x*x+y*y,t=l?Math.max(0,Math.min(1,(u*x+v*y)/l)):0,m=Math.hypot(u-t*x,v-t*y);if(m<best){best=m;at=Q[j-1]+t*(Q[j]-Q[j-1])}}
+    if(best<=max){let i=0;while(i<S.length-1&&idx[i+1]<=at)i++;out.push({s,off:best,i,km:S.slice(0,i).reduce((z,x)=>z+x.d,0)/1000})}}
+  return out.sort((x,y)=>x.i-y.i)}
 /*END*/
 </script>
 <script>
@@ -176,9 +187,9 @@ function advise(S,o,p){
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n1=x=>x.toFixed(1),dur=t=>{const m=Math.round(t/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')};
 const T=[['none','Nothing',0,0,110],['lark','Jayco Lark, folded',1300,.4,100],['box','Box trailer',750,.35,100],['boat','Boat',1800,.6,100],['pop','Pop-top caravan',2100,1,100],['van','Full-height caravan',2500,1.2,100]];
 $('trl').innerHTML=T.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join('');
-const DEF={from:'',to:'',trl:'none',tkg:0,load:250,cap:'110',soc:100,res:15,price:1.9,tyre:'1',k:1,ke:1,A:null,B:null};
+const DEF={from:'',to:'',trl:'none',tkg:0,load:250,cap:'110',soc:100,res:15,price:1.9,tyre:'1',cpr:.65,k:1,ke:1,A:null,B:null};
 let st={...DEF};try{st={...DEF,...JSON.parse(localStorage.alphaTrip||'{}')}}catch{}
-const F=['from','to','trl','tkg','load','cap','soc','res','price','tyre'];F.forEach(k=>$(k).value=st[k]);
+const F=['from','to','trl','tkg','load','cap','soc','res','price','tyre','cpr'];F.forEach(k=>$(k).value=st[k]);
 {const d=new Date(Date.now()+36e5);d.setMinutes(0);$('when').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)}
 const save=()=>{try{localStorage.alphaTrip=JSON.stringify(st)}catch{}};
 let routes=[{S:manual(15,45,160,900),demo:1}],cur=0,map,lay,seq=0,last;
@@ -187,17 +198,17 @@ const opts=()=>({tkg:$('trl').value==='none'?0:num('tkg',0,3500),load:num('load'
 const say=(m)=>$('msg').textContent=m;
 
 function draw(){
- const r=routes[cur],S=r.S,o=opts(),p=plan(S,o),b=p.best,km=p.tot/1000;last=b;
+ const r=routes[cur],S=r.S,o={...opts(),stop:r.stop},p=plan(S,o),b=p.best,km=p.tot/1000;last=b;
  $('L').innerHTML=n1(b.L)+' <span>L</span>';$('L100').textContent=n1(b.L/km*100)+' L/100 km';
  $('rng').textContent=b.L<.05?'Fits on battery alone':'Likely '+n1(b.L*.85)+' to '+n1(b.L*1.25)+' L';
  const price=num('price',0,9);
- $('facts').innerHTML=[['Distance',Math.round(km)+' km'],['Driving',dur(b.t)],['Petrol cost','$'+(b.L*price).toFixed(2)],[b.use<-.05?'Battery gained':'Battery used',n1(Math.abs(b.use))+' kWh']].map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('');
+ $('facts').innerHTML=[['Distance',Math.round(km)+' km'],[r.stop?'Driving and charging':'Driving',dur(b.t)],['Petrol cost','$'+(b.L*price).toFixed(2)],[b.use<-.05?'Battery gained':'Battery used',n1(Math.abs(b.use))+' kWh']].map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('');
  const lowest=Math.max(15,o.res),up=o.soc<lowest,atMin=!up&&b.end<=lowest+1.5&&b.soc.some((x,i)=>!b.mode[i]&&x<=lowest+1.5);
  let km0=0,hit=0;for(let i=0;i<S.length;i++){km0+=S[i].d;if(!b.mode[i]&&b.soc[i]<=lowest+1.5){hit=km0;break}}
- const e1=o.soc-(o.soc-b.end)*1.15,e2=o.soc-(o.soc-b.end)*.85;
+ const from=r.stop?Math.max(r.stop.to,b.soc[r.stop.i-1]??o.soc):o.soc,e1=from-(from-b.end)*1.15,e2=from-(from-b.end)*.85;
  if(b.L<.05&&e1<lowest)$('rng').textContent='Close call: may need a little petrol';
  $('B').innerHTML=Math.round(b.end)+' <span>%</span>';
- $('Bw').textContent=up?(b.end>o.soc+.5?`Charged up from ${o.soc}%`:`About what you left with`):atMin?`Your lowest level, from ${Math.max(1,Math.round(hit/1000))} km`:`Down from ${o.soc}%`;
+ $('Bw').textContent=up?(b.end>o.soc+.5?`Charged up from ${o.soc}%`:`About what you left with`):atMin?`Your lowest level, from ${Math.max(1,Math.round(hit/1000))} km`:r.stop?`Down from ${Math.round(from)}% at your stop`:`Down from ${o.soc}%`;
  $('Br').textContent=up?(o.res>=25?(b.end>=lowest-.5?`Reaches your ${lowest}% setting`:`Trip too short to reach ${lowest}%`):'Too low for EV, so it runs as a hybrid'):atMin?'The engine holds it about here':e1<=lowest?`Likely ${Math.round(lowest)} to ${Math.round(e2)}%`:`Likely ${Math.round(e1)} to ${Math.round(e2)}%`;
  const w=[];if(o.load>685)w.push('That is over the 685 kg payload.');else if(o.tkg&&o.load+o.tkg*.08>685)w.push('With towball weight added, you are probably over the 685 kg payload.');
  if($('trl').value==='lark')w.push(o.tkg>1411?'Check the Lark’s plate: Touring models are commonly limited to about 1,400 kg loaded.':'1,300 kg is a guess at a packed Lark. A weighbridge figure is better.');
@@ -205,7 +216,7 @@ function draw(){
  // settings
  const usesEV=b.mode.some(x=>x),allEV=b.mode.every(x=>x),mixed=b===p.mix&&b!==p.first,target=Math.round(o.res/5)*5,rows=[],X=advise(S,o,p),f0=X.steps[0];
  $('pm').textContent=f0.pm;$('dm').textContent=f0.dm;$('tgB').hidden=!X.keep;$('tg').textContent=target+'%';
- $('why').textContent=X.all?'The whole trip should fit on battery, so the engine isn’t needed.':X.keep?(o.soc<=o.res?'You’re leaving at or below the charge you want to keep, so the engine will burn extra petrol to reach it. That extra is a rough guess: GWM doesn’t publish the charging rate.':`Intelligent uses the battery down to ${target}%, then runs the engine to hold it there for camp.`):!usesEV?'There’s no spare battery to use, so run as a hybrid from the start.':'Use the cheap home charge first. Intelligent would hold back around 25 to 30%, which you’d replace with petrol.';
+ $('why').textContent=X.all?(r.stop?'With your charging stop, the whole trip should fit on battery.':'The whole trip should fit on battery, so the engine isn’t needed.'):X.keep?(o.soc<=o.res?'You’re leaving at or below the charge you want to keep, so the engine will burn extra petrol to reach it. That extra is a rough guess: GWM doesn’t publish the charging rate.':`Intelligent uses the battery down to ${target}%, then runs the engine to hold it there for camp.`):!usesEV?'There’s no spare battery to use, so run as a hybrid from the start.':'Use the cheap home charge first. Intelligent would hold back around 25 to 30%, which you’d replace with petrol.';
  const fullNeed=Math.min(100,Math.ceil((p.need/C.batt*100+Math.max(15,o.res))/5)*5);
  rows.push(['Charge',p.full?`Leave with ${Math.max(20,fullNeed)}% or more`:'Leave with 100%',p.full?'That covers the whole trip on battery.':'The trip is longer than the battery. Each 10% you leave home without costs about '+n1(Math.max(0,plan(S,{...o,soc:60}).best.L-plan(S,{...o,soc:70}).best.L))+' L.']);
  const drop=S.reduce((a,s)=>a+Math.max(0,-s.g*s.d),0);
@@ -217,18 +228,36 @@ function draw(){
  // legs
  const name={town:'town and slow roads',open:'open road',highway:'highway',climb:'long climb',descent:'long descent'};
  const lev=m=>{let d=0,x=o.soc;for(let i=0;i<S.length;i++){if(d+S[i].d/2>m)break;d+=S[i].d;x=b.soc[i]}return Math.round(x)};
- $('legs').innerHTML=X.steps.map((g,i)=>{const q=X.steps[i-1],w=!q?'Start here.':q.pm==='EV'&&g.pm==='HEV'&&!mixed&&!X.steps.slice(i).some(z=>z.pm==='EV')?'Battery down to about 15%. The ute should change by itself; if not, press EV/HEV.':q.pm!==g.pm&&q.dm!==g.dm?`Press EV/HEV to ${g.pm} and change to ${g.dm}.`:q.pm!==g.pm?`Press EV/HEV to ${g.pm}.`:`Change drive mode to ${g.dm}.`;
-  return`<div class="leg"><span class="tag ${g.pm==='EV'?'ev':g.pm==='HEV'?'':'int'}">${g.pm}<br>${g.dm}</span><div>${Math.round(g.a/1000)} to ${Math.round((g.a+g.d)/1000)} km, battery ${lev(g.a)}% to ${lev(g.a+g.d)}%<br><span class="mut">${w} ${[...g.k].map(k=>name[k]).join(', ').replace(/^./,c=>c.toUpperCase())}.</span></div></div>`}).join('');
+ $('legs').innerHTML=X.steps.map((g,i)=>{const q=X.steps[i-1],w=!q?'Start here.':g.stop?`Charge at ${esc(g.stop.name)} to ${g.stop.to}%, then use ${g.pm}.`:q.pm==='EV'&&g.pm==='HEV'&&lev(g.a)<=17?'Battery down to about 15%. The ute should change by itself; if not, press EV/HEV.':q.pm!==g.pm&&q.dm!==g.dm?`Press EV/HEV to ${g.pm} and change to ${g.dm}.`:q.pm!==g.pm?`Press EV/HEV to ${g.pm}.`:`Change drive mode to ${g.dm}.`;
+  return`<div class="leg"><span class="tag ${g.pm==='EV'?'ev':g.pm==='HEV'?'':'int'}">${g.pm}<br>${g.dm}</span><div>${Math.round(g.a/1000)} to ${Math.round((g.a+g.d)/1000)} km, battery ${g.stop?Math.max(g.stop.to,lev(g.a)):lev(g.a)}% to ${lev(g.a+g.d)}%<br><span class="mut">${w} ${[...g.k].map(k=>name[k]).join(', ').replace(/^./,c=>c.toUpperCase())}.</span></div></div>`}).join('');
  $('simple').textContent=(mixed&&!X.keep?`Too fiddly? Use EV first, then HEV. It costs about ${n1(p.first.L-b.L)} L more. `:'')+(X.steps.some(g=>g.dm==='Sport')?'Sport is only for the climb: it should hold lower gears with a heavy trailer. Change back at the top. ':'Leave Sport off: it uses more petrol. ')+'Don’t use 4H or 4L on sealed roads.';
  // bars
  const bars=(id,R)=>{const m=Math.max(...R.map(r=>r.L),.1);$(id).innerHTML=R.map(r=>`<div class="bar ${r.on?'on':''}"><span>${r.n}</span><i style="width:${r.L/m*100}%"></i><span>${n1(r.L)} L<small>${r.s}</small></span></div>`).join('')};
  bars('speeds',[80,90,100,110].map(c=>{const q=plan(S,{...o,cap:c}).best;return{n:c+' km/h',L:q.L,s:dur(q.t),on:c===o.cap}}));
  bars('modes',[{n:'EV first',L:p.first.L,on:true},{n:'Flat battery',L:p.hold.L}].map(x=>({...x,s:n1(x.L/km*100)+' L/100'})));
  {const pc=x=>(x>1?'+':'')+Math.round((x-1)*100)+'%';$('cal').textContent=st.k===1&&st.ke===1?'No adjustment yet.':`Petrol use ${pc(st.k)}, battery use ${pc(st.ke)}, from your real trips.`}
- $('alts').hidden=routes.length<2;$('alts').innerHTML=routes.length<2?'':routes.map((r,i)=>{const q=plan(r.S,o);return`<button data-i="${i}" aria-pressed="${i===cur}">${i?'Alternative':'Fastest'}<br>${n1(q.best.L)} L<br>${Math.round(q.tot/1000)} km, ${dur(q.best.t)}</button>`}).join('');
- profile(S,b);mapIt(r,b);
+ $('alts').hidden=routes.length<2;$('alts').innerHTML=routes.length<2?'':routes.map((r,i)=>{const q=plan(r.S,{...opts(),stop:r.stop});return`<button data-i="${i}" aria-pressed="${i===cur}">${i?'Alternative':'Fastest'}<br>${n1(q.best.L)} L<br>${Math.round(q.tot/1000)} km, ${dur(q.best.t)}</button>`}).join('');
+ profile(S,b);chargers(r,o,b,price);mapIt(r,b);
  if(r.demo)$('heroL').textContent='Petrol for an example 220 km trip';else $('heroL').textContent='Petrol for the trip';
 }
+let CH=null;fetch('chargers.json').then(r=>r.json()).then(j=>{CH=j;draw()}).catch(()=>{});
+let pins=[],full=0;
+function chargers(r,o,b,price){pins=[];$('chS').hidden=!r.xy||!CH;if(!r.xy||!CH)return;
+ const S=r.S,N=r.near??=near(r.xy,r.idx,S,CH.sites,3);if(r.stop&&r.stop.k==null){r.stop.k=N.findIndex(c=>c.s[0]===r.stop.s[0]&&c.s[1]===r.stop.s[1]);if(r.stop.k<0){r.stop=null;return draw()}}const o0={...o,stop:null},b0=r.stop?plan(S,o0).best:b,tot=S.reduce((a,s)=>a+s.d,0)/1000,cp=num('cpr',0,5),TO=80;
+ const at=c=>c.i?b0.soc[c.i-1]:o.soc,tesla=c=>/^tesla/i.test(c.s[4]),gain=c=>{if(at(c)>=TO-5)return null;const q=plan(S,{...o0,stop:{i:c.i,to:TO}}).best,kwh=(TO-at(c))/100*C.batt/.9;return{L:b0.L-q.L,kwh,min:5+(TO-at(c))/100*C.batt/C.dc*60}};
+ const row=(c,top)=>{const k=N.indexOf(c),on=r.stop&&r.stop.k===k;return`<div class="ch"><div><b>${esc(c.s[2])}</b>${top?'':`<p>${Math.round(c.km)} km in, arrive with ${Math.round(at(c))}%</p>`}<p>${[c.s[4],c.s[5]+' kW',c.s[6]+(c.s[6]===1?' plug':' plugs'),c.off<.3?'on your route':c.off.toFixed(1)+' km away'].filter(Boolean).map(esc).join(', ')}${tesla(c)?'. Check it takes other brands':''}${c.s[7]<'2024'?`. Last checked ${c.s[7]}`:''}</p><p><a href="https://maps.apple.com/?ll=${c.s[0]},${c.s[1]}&q=${encodeURIComponent(c.s[2])}">Open in Maps</a></p></div><button data-k="${k}" ${on?'aria-pressed="true"':''}>${on?'Remove stop':'Add stop'}</button></div>`};
+ const w=tot/8,pick=[];for(let z=0;z<8;z++){const c=N.filter(c=>at(c)<=80&&c.km>=z*w&&(c.km<(z+1)*w||z===7)).sort((x,y)=>tesla(x)-tesla(y)||(y.s[7]>='2024')-(x.s[7]>='2024')||x.off-y.off-(x.s[6]-y.s[6])*.3)[0];if(c)pick.push(c)}
+ // best stop: most petrol saved, then closest to the route
+ const bad=c=>c.off*.3+(c.s[6]<2?1.5:0)+(c.s[7]<'2024'?1:0);let best=null;if(b0.L>.5){const seen={};N.filter(c=>!tesla(c)&&c.s[5]>=50&&at(c)<=60&&c.off<=2).forEach(c=>{const z=Math.round(c.km/8);if(!seen[z]||bad(c)<bad(seen[z]))seen[z]=c});
+  for(const c of Object.values(seen)){const g=gain(c);if(g&&g.L>=1&&(!best||g.L-bad(c)>best.g.L-bad(best.c)+.1))best={c,g}}}
+ const cur0=r.stop?N[r.stop.k]:null,c=cur0||best?.c,g=c&&(cur0?gain(c):best.g);
+ $('chT').textContent=!N.length?'None of the listed fast chargers are within 3 km of this route.':b0.L<=.05?'You shouldn’t need one: this trip fits on your battery. These could help for the drive home.':c?(cur0?'Your stop:':'Most useful stop:'):'None would save much petrol on this trip.';
+ if(c&&g&&b0.L>.05){const save=Math.round(g.L*price*100)/100,pay=Math.round(g.kwh*cp*100)/100,d=save-pay;$('chB').innerHTML=row(c,1)+`<p style="padding-bottom:12px">${Math.round(c.km)} km in, arriving with ${Math.round(at(c))}%. Charging to ${TO}% takes about ${Math.round(g.min)} min and saves ${n1(Math.max(0,g.L))} L. Petrol saved is worth $${save.toFixed(2)}; charging costs about $${pay.toFixed(2)}. <b>${Math.abs(d)<1?'About the same cost':d>0?`Saves about $${d.toFixed(2)}`:`Costs about $${(-d).toFixed(2)} more than petrol`}.</b></p>`}else $('chB').innerHTML=cur0?row(cur0,0):'';
+ const rest=pick.filter(x=>x!==c),others=N.filter(x=>x!==c&&!rest.includes(x)),op=$('chAll')?.open;
+ $('chL').innerHTML=rest.map(x=>row(x)).join('')+(others.length?`<details id="chAll" ${op?'open':''}><summary>All ${N.length} within 3 km</summary>${others.slice(0,80).map(x=>row(x)).join('')}</details>`:'');
+ $('chN').textContent=`Times assume the ute’s 50 kW limit. Distances are straight lines, and a charger may be broken, busy or closed, so check its app first. List dated ${CH.date}: Open Charge Map contributors, CC BY 4.0.`;
+ pins=[...new Set([c,...pick])].filter(Boolean).map(x=>({x,on:x===cur0}))}
+$('chS').onclick=e=>{const b=e.target.closest('button[data-k]');if(!b)return;const r=routes[cur],k=+b.dataset.k,c=r.near[k];r.stop=r.stop&&r.stop.k===k?null:{i:c.i,to:80,name:c.s[2],k};draw();if(r.stop)$('chS').scrollIntoView({block:'start'})};
 function profile(S,b){const e=$('prof'),W=e.clientWidth||340,H=170,hs=S.map(s=>s.h),lo=Math.min(...hs),hi=Math.max(...hs),sp=Math.max(60,hi-lo),tot=S.reduce((a,s)=>a+s.d,0);let x=0,out='';
  const y=h=>18+(H-46)*(1-(h-lo)/sp);
  S.forEach((s,i)=>{const w=s.d/tot*W,h0=hs[i-1]??hs[i];out+=`<polygon points="${x},${H-24} ${x},${y(h0)} ${x+w+.4},${y(s.h)} ${x+w+.4},${H-24}" fill="var(--${b.mode[i]?'ev':'fuel'})"/>`;x+=w});
@@ -239,6 +268,7 @@ let fitted;
 function mapIt(r,b){if(!r.xy||!window.L){$('map').hidden=true;return}$('map').hidden=false;
  if(!map){map=L.map('map',{scrollWheelZoom:false});L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(map)}
  lay?.remove();lay=L.featureGroup();let i=0;while(i<b.mode.length){let j=i;while(j<b.mode.length&&b.mode[j]===b.mode[i])j++;const a=r.idx[i],z=r.idx[j]??r.xy.length-1;L.polyline(r.xy.slice(a,z+1),{color:b.mode[i]?'#0878c9':'#d8481f',weight:6}).addTo(lay);i=j}
+ pins.forEach(({x,on})=>L.circleMarker([x.s[0],x.s[1]],{radius:on?9:6,color:'#17302a',fillColor:'#ffd84a',fillOpacity:1,weight:2}).bindPopup(esc(x.s[2])).addTo(lay));
  [r.xy[0],r.xy.at(-1)].forEach(c=>L.circleMarker(c,{radius:7,color:'#17201d',fillColor:'#fff',fillOpacity:1,weight:3}).addTo(lay));lay.addTo(map);map.invalidateSize();if(fitted!==r){map.fitBounds(lay.getBounds(),{padding:[24,24]});fitted=r}}
 
 async function get(u){const a=new AbortController(),t=setTimeout(()=>a.abort(),20000);try{const r=await fetch(u,{signal:a.signal});if(!r.ok)throw Error(r.status);return await r.json()}finally{clearTimeout(t)}}
@@ -258,7 +288,7 @@ const locate=async q=>{q=q.replace(/,?\s*Australia$/i,'');const street=/^\d/.tes
 function coords(s){let t=s;try{t=decodeURIComponent(s)}catch{}const m=t.match(/(?:coordinate|daddr|sll|ll|q|@)=?\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)/)||t.match(/^\s*(-?\d{1,2}\.\d+),\s*(-?\d{2,3}\.\d+)\s*$/);return m&&{n:'Pinned place',s:'',lat:+m[1],lon:+m[2]}}
 for(const[id,key]of[['from','A'],['to','B']]){let t,c=0;const box=$(id+'S');
  $(id).addEventListener('input',()=>{st[key]=null;st[id]=$(id).value;save();clearTimeout(t);const q=$(id).value.trim(),me=++c;if(q.length<3||coords(q)||/^https?:/.test(q)){box.hidden=true;return}
-  t=setTimeout(async()=>{try{const R=await suggest(q,5);if(me!==c)return;box.replaceChildren(...R.map(r=>{const b=document.createElement('button'),s=document.createElement('small');b.append(r.n);s.textContent=r.s;b.append(s);b.onclick=()=>{c++;st[key]=r;st[id]=$(id).value=[r.n,r.s].filter(Boolean).join(', ');box.hidden=true;save();if(id==='to')go()};return b}));box.hidden=!R.length}catch{box.hidden=true}},350)});
+  t=setTimeout(async()=>{try{const R=await suggest(q,5);if(me!==c)return;box.replaceChildren(...R.map(r=>{const b=document.createElement('button'),s=document.createElement('small');b.append(r.n);s.textContent=r.s;b.append(s);b.onclick=()=>{c++;st[key]=r;st[id]=$(id).value=[r.n,r.s].filter(Boolean).join(', ');box.hidden=true;save();if(id==='to')go()};return b}));box.hidden=!R.length}catch{box.hidden=true}},500)});
  $(id).addEventListener('focus',()=>$(id).select());
  $(id).addEventListener('keydown',e=>{if(e.key==='Enter'){c++;clearTimeout(t);box.hidden=true;$(id).blur();go()}if(e.key==='Escape')box.hidden=true});
  document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&e.target!==$(id))box.hidden=true})}
@@ -275,8 +305,8 @@ async function build(R,wx){
  const co=R.geometry.coordinates,an=R.legs.flatMap(l=>l.annotation.distance),du=R.legs.flatMap(l=>l.annotation.duration),tot=an.reduce((a,b)=>a+b,0),n=Math.max(4,Math.min(399,Math.ceil(tot/300))),bin=tot/n;
  const S=[],idx=[0];let d=0,t=0;const lim=Math.min(an.length,co.length-1);
  for(let i=0;i<lim;i++){d+=an[i];t+=du[i];if(d>=bin||i===lim-1){if(d<1)continue;S.push({d,t});idx.push(i+1);d=t=0}}
- const P=idx.map(i=>co[i]);let H=[];for(let i=0;i<P.length;i+=100){const c=P.slice(i,i+100);H.push(...(await get('https://api.open-meteo.com/v1/elevation?latitude='+c.map(p=>p[1].toFixed(4))+'&longitude='+c.map(p=>p[0].toFixed(4)))).elevation)}
- if(H.length<P.length||H.some(h=>typeof h!=='number'))throw Error('hills');
+ const P=idx.map(i=>co[i]);let H=R.H||[];if(!R.H)for(let i=0;i<P.length;i+=100){const c=P.slice(i,i+100);H.push(...(await get('https://api.open-meteo.com/v1/elevation?latitude='+c.map(p=>p[1].toFixed(4))+'&longitude='+c.map(p=>p[0].toFixed(4)))).elevation)}
+ if(H.length<P.length||H.some(h=>typeof h!=='number'))throw Error('hills');R.H=H;
  const k=Math.max(1,Math.round(500/bin)),Z=H.map((_,i)=>{const a=H.slice(Math.max(0,i-k),i+k+1);return a.reduce((x,y)=>x+y,0)/a.length});
  let el=0;S.forEach((s,i)=>{s.v=Math.min(110,Math.max(25,s.d/Math.max(s.t,.1)*3.6/.8))/3.6; // OSRM drives at 80% of the posted limit
   s.g=Math.max(-.09,Math.min(.09,(Z[i+1]-Z[i])/s.d));s.h=Z[i+1];el+=s.t;
@@ -285,11 +315,12 @@ async function build(R,wx){
 async function weather(R){const co=R.geometry.coordinates,t0=new Date($('when').value).getTime()/1000;if(!isFinite(t0)||t0<Date.now()/1000-86400||t0>Date.now()/1000+14*86400)return null;
  const P=[.1,.35,.6,.9].map(f=>co[Math.floor(f*(co.length-1))]);
  try{const j=await get('https://api.open-meteo.com/v1/forecast?forecast_days=16&timeformat=unixtime&wind_speed_unit=ms&hourly=temperature_2m,wind_speed_10m,wind_direction_10m&latitude='+P.map(p=>p[1].toFixed(2))+'&longitude='+P.map(p=>p[0].toFixed(2)));return j.map(x=>({...x.hourly,t0}))}catch{return null}}
+const memo=new Map; // repeat plans of the same trip only refresh the wind
 async function go(){const me=++seq;$('go').disabled=true;say('Finding the route…');
  try{for(const id of['to','from']){const v=$(id).value.trim();if(/^https?:/.test(v)&&!openLink(v)&&!coords(v))throw Error(/maps\.apple\/|goo\.gl/.test(v)?'Short links can’t be opened by a web page. Use the Shortcut under “Send trips from Apple Maps” below, or paste the address.':'No address found in that link. Paste the address instead.')}
   const A=await place('from','A'),B=await place('to','B');save();
   const path=`${A.lon.toFixed(5)},${A.lat.toFixed(5)};${B.lon.toFixed(5)},${B.lat.toFixed(5)}?overview=full&geometries=geojson&annotations=duration,distance&alternatives=2`;
-  let j;try{j=await get('https://router.project-osrm.org/route/v1/driving/'+path)}catch{j=await get('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+path)}
+  let j=memo.get(path);if(!j){try{j=await get('https://router.project-osrm.org/route/v1/driving/'+path)}catch{j=await get('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+path)}if(j.code==='Ok')memo.set(path,j)}
   if(j.code!=='Ok'||!j.routes?.length)throw Error('No road route found between those places.');
   say('Checking hills and wind…');const wx=await weather(j.routes[0]),R=[];
   for(const r of j.routes.slice(0,3)){try{R.push(await build(r,wx))}catch(e){if(!R.length)throw Error('Got the route but not the hills. Try again in a minute.')}}
@@ -299,12 +330,12 @@ async function go(){const me=++seq;$('go').disabled=true;say('Finding the route�
  catch(e){if(me===seq)say(/fetch|abort|load failed|^\d+$/i.test(e.message+e.name)?'Couldn’t reach the map services. Check your signal, or enter the trip by hand below.':e.message)}
  finally{if(me===seq)$('go').disabled=false}}
 
-const pack=r=>({S:r.S.map(s=>({d:Math.round(s.d),v:+s.v.toFixed(2),g:+s.g.toFixed(4),h:Math.round(s.h||0),wind:+(s.wind||0).toFixed(1),temp:s.temp})),xy:r.xy&&r.idx.map(i=>r.xy[i].map(c=>+c.toFixed(5))),idx:r.xy&&r.idx.map((_,i)=>i)});
+const pack=r=>({S:r.S.map(s=>({d:Math.round(s.d),v:+s.v.toFixed(2),g:+s.g.toFixed(4),h:Math.round(s.h||0),wind:+(s.wind||0).toFixed(1),temp:s.temp})),xy:r.xy&&r.idx.map(i=>r.xy[i].map(c=>+c.toFixed(5))),idx:r.xy&&r.idx.map((_,i)=>i),stop:r.stop&&{i:r.stop.i,to:r.stop.to,name:r.stop.name,s:r.near[r.stop.k].s}});
 const read=(k,d)=>{try{return JSON.parse(localStorage[k])||d}catch{return d}},write=(k,v)=>{try{localStorage[k]=JSON.stringify(v);return true}catch{return false}};
 let trips=read('alphaTrips',[]),gone;
 const settings=()=>Object.fromEntries(F.map(k=>[k,$(k).value]));
 function list(){$('tripsS').hidden=!trips.length&&!gone;$('trips').innerHTML=trips.map((t,i)=>`<div class="trip"><button data-o="${i}">${esc(t.name)}<small>${esc(t.info)}</small></button><button data-x="${i}" aria-label="Delete ${esc(t.name)}">✕</button></div>`).join('')+(gone?'<button id="undo">Undo delete</button>':'')}
-function show(t){seq++;$('go').disabled=false;F.forEach(k=>{if(t.set[k]!=null)st[k]=$(k).value=t.set[k]});st.A=t.A;st.B=t.B;save();routes=[t.r];cur=0;fitted=null;draw()}
+function show(t){seq++;$('go').disabled=false;F.forEach(k=>{if(t.set[k]!=null)st[k]=$(k).value=t.set[k]});st.A=t.A;st.B=t.B;save();routes=[{...t.r,stop:t.r.stop&&{...t.r.stop}}];cur=0;fitted=null;draw()}
 $('keep').onclick=()=>{const r=routes[cur],a=$('from').value.split(',')[0].trim(),b=$('to').value.split(',')[0].trim(),km=Math.round(r.S.reduce((x,s)=>x+s.d,0)/1000),name=r.xy&&a&&b?a+' to '+b:km+' km trip',tr=T.find(t=>t[0]===$('trl').value);
  const t={name,info:`${n1(last.L)} L, arrive ${Math.round(last.end)}%, ${km} km, ${tr[0]==='none'?'no trailer':tr[1]}, saved ${new Date().toLocaleDateString('en-AU',{day:'numeric',month:'short'})}`,set:settings(),A:st.A,B:st.B,r:pack(r)};
  const next=[t,...trips].slice(0,40);if(write('alphaTrips',next)){trips=next;gone=null;$('keepM').textContent='Saved on this device.';navigator.storage?.persist?.().catch(()=>{})}else $('keepM').textContent='Couldn’t save: this browser is blocking storage or it is full.';list();setTimeout(()=>$('keepM').textContent='',4000)};
